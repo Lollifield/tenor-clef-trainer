@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tenor Clef Sight Reading Trainer</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const TenorClefTrainer = () => {
+            // Note definitions for tenor clef (C clef on 4th line from BOTTOM)
+            // LINES (bottom to top): D, F, A, C, E
+            // SPACES (bottom to top): E, G, B, D
+            // The 4th line from bottom (position 3) is middle C (C4)
+            // Staff lines are at positions 0, 1, 2, 3, 4 (bottom to top)
+            // Spaces are at positions 0.5, 1.5, 2.5, 3.5
+            // Going DOWN from D (bottom line): C (space), B (ledger), A (space), G (ledger), F (space)...
+            const notes = [
+                { name: 'G', octave: 3, line: -2 },   // Ledger line below (2 below)
+                { name: 'A', octave: 3, line: -1.5 }, // Space below ledger
+                { name: 'B', octave: 3, line: -1 },   // Ledger line below (1 below)
+                { name: 'C', octave: 4, line: -0.5 }, // Space below staff
+                { name: 'D', octave: 4, line: 0 },    // Line 1 (bottom line)
+                { name: 'E', octave: 4, line: 0.5 },  // Space 1
+                { name: 'F', octave: 4, line: 1 },    // Line 2
+                { name: 'G', octave: 4, line: 1.5 },  // Space 2
+                { name: 'A', octave: 4, line: 2 },    // Line 3 (middle line)
+                { name: 'B', octave: 4, line: 2.5 },  // Space 3
+                { name: 'C', octave: 4, line: 3 },    // Line 4 (4th from bottom - MIDDLE C!)
+                { name: 'D', octave: 5, line: 3.5 },  // Space 4
+                { name: 'E', octave: 5, line: 4 },    // Line 5 (top line)
+                { name: 'F', octave: 5, line: 4.5 },  // Space above staff
+                { name: 'G', octave: 5, line: 5 },    // Ledger line above
+                { name: 'A', octave: 5, line: 5.5 },  // Space above ledger
+                { name: 'B', octave: 5, line: 6 },    // Ledger line above
+                { name: 'C', octave: 6, line: 6.5 },  // Space above ledger
+                { name: 'D', octave: 6, line: 7 },    // Ledger line above
+            ];
+
+            const noteNames = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+            
+            const [currentNote, setCurrentNote] = useState(null);
+            const [score, setScore] = useState(0);
+            const [total, setTotal] = useState(0);
+            const [feedback, setFeedback] = useState('');
+            const [streak, setStreak] = useState(0);
+            const [difficulty, setDifficulty] = useState('medium');
+            const [showSettings, setShowSettings] = useState(true);
+            const [timeLeft, setTimeLeft] = useState(60);
+            const [isTimerRunning, setIsTimerRunning] = useState(false);
+            const [timerMode, setTimerMode] = useState(false);
+
+            const getDifficultyRange = () => {
+                switch(difficulty) {
+                    case 'easy':
+                        return notes.filter(n => n.line >= 0 && n.line <= 4); // On staff only
+                    case 'medium':
+                        return notes.filter(n => n.line >= -1 && n.line <= 5); // 1 ledger line each side
+                    case 'hard':
+                        return notes; // Full range
+                    default:
+                        return notes.filter(n => n.line >= 0 && n.line <= 4);
+                }
+            };
+
+            const generateNewNote = () => {
+                const availableNotes = getDifficultyRange();
+                const randomNote = availableNotes[Math.floor(Math.random() * availableNotes.length)];
+                setCurrentNote(randomNote);
+                setFeedback('');
+            };
+
+            useEffect(() => {
+                generateNewNote();
+            }, [difficulty]);
+
+            useEffect(() => {
+                let interval;
+                if (isTimerRunning && timeLeft > 0) {
+                    interval = setInterval(() => {
+                        setTimeLeft(prev => {
+                            if (prev <= 1) {
+                                setIsTimerRunning(false);
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                }
+                return () => clearInterval(interval);
+            }, [isTimerRunning, timeLeft]);
+
+            const handleGuess = (noteName) => {
+                if (timerMode && !isTimerRunning) return; // Don't allow guesses when timer is stopped in timer mode
+                
+                const correct = currentNote.name === noteName;
+                setTotal(total + 1);
+                
+                if (correct) {
+                    setScore(score + 1);
+                    setStreak(streak + 1);
+                    setFeedback('✓ Correct!');
+                    setTimeout(() => generateNewNote(), 500);
+                } else {
+                    setStreak(0);
+                    setFeedback(`✗ Wrong! It was ${currentNote.name}`);
+                    setTimeout(() => generateNewNote(), 1500);
+                }
+            };
+
+            const resetStats = () => {
+                setScore(0);
+                setTotal(0);
+                setStreak(0);
+                setTimeLeft(60);
+                setIsTimerRunning(false);
+                generateNewNote();
+            };
+
+            const startTimer = () => {
+                setScore(0);
+                setTotal(0);
+                setStreak(0);
+                setTimeLeft(60);
+                setTimerMode(true);
+                setIsTimerRunning(true);
+                generateNewNote();
+            };
+
+            const stopTimer = () => {
+                setIsTimerRunning(false);
+            };
+
+            const drawTenorClef = () => {
+                return (
+                    <svg width="60" height="120" viewBox="0 0 60 120" className="inline-block">
+                        {/* Proper C clef (tenor clef) symbol */}
+                        {/* Left curved bracket */}
+                        <path
+                            d="M 15 30 C 8 35, 8 45, 12 55 C 8 65, 8 75, 15 80"
+                            stroke="black"
+                            fill="none"
+                            strokeWidth="2.5"
+                        />
+                        
+                        {/* Right curved bracket */}
+                        <path
+                            d="M 35 30 C 42 35, 42 45, 38 55 C 42 65, 42 75, 35 80"
+                            stroke="black"
+                            fill="none"
+                            strokeWidth="2.5"
+                        />
+                        
+                        {/* Two square dots (characteristic of C clef) */}
+                        <rect x="10" y="52" width="4" height="4" fill="black" />
+                        <rect x="36" y="52" width="4" height="4" fill="black" />
+                        
+                        {/* Vertical bars in the middle */}
+                        <rect x="22" y="35" width="3" height="40" fill="black" />
+                        <rect x="28" y="35" width="3" height="40" fill="black" />
+                    </svg>
+                );
+            };
+
+            const drawNote = (note) => {
+                if (!note) return null;
+                
+                const staffSpacing = 15;
+                const noteHeight = 15; // Height of the note head (matches staff spacing for proper fit)
+                
+                // Calculate note Y position from bottom staff line (line 0)
+                // Each line/space increment moves up by staffSpacing
+                // Position staff in the middle of a larger canvas
+                const staffBaseY = 150; // Move staff down to accommodate more ledger lines
+                const noteY = staffBaseY - (note.line * staffSpacing);
+                
+                // Determine if ledger lines are needed
+                const needsLedgerBelow = note.line < 0;
+                const needsLedgerAbove = note.line > 4;
+                
+                return (
+                    <svg width="100%" height="300" viewBox="0 0 250 300" className="mx-auto" preserveAspectRatio="xMidYMid meet">
+                        {/* Staff lines - shorter to fit within container */}
+                        {[0, 1, 2, 3, 4].map(i => (
+                            <line
+                                key={i}
+                                x1="30"
+                                y1={staffBaseY - i * staffSpacing}
+                                x2="220"
+                                y2={staffBaseY - i * staffSpacing}
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                            />
+                        ))}
+                        
+                        {/* Ledger lines below staff */}
+                        {needsLedgerBelow && (
+                            (() => {
+                                const ledgerLines = [];
+                                // Draw ledger lines for positions -1, -2, -3, etc.
+                                for (let i = -1; i >= Math.floor(note.line); i--) {
+                                    // Only draw ledger lines on whole number positions (actual lines, not spaces)
+                                    if (i % 1 === 0) {
+                                        ledgerLines.push(
+                                            <line
+                                                key={`ledger-below-${i}`}
+                                                x1="105"
+                                                y1={staffBaseY - i * staffSpacing}
+                                                x2="145"
+                                                y2={staffBaseY - i * staffSpacing}
+                                                stroke="currentColor"
+                                                strokeWidth="1.5"
+                                            />
+                                        );
+                                    }
+                                }
+                                return ledgerLines;
+                            })()
+                        )}
+                        
+                        {/* Ledger lines above staff */}
+                        {needsLedgerAbove && (
+                            (() => {
+                                const ledgerLines = [];
+                                // Draw ledger lines for positions 5, 6, 7, etc.
+                                for (let i = 5; i <= Math.ceil(note.line); i++) {
+                                    // Only draw ledger lines on whole number positions
+                                    if (i % 1 === 0) {
+                                        ledgerLines.push(
+                                            <line
+                                                key={`ledger-above-${i}`}
+                                                x1="105"
+                                                y1={staffBaseY - i * staffSpacing}
+                                                x2="145"
+                                                y2={staffBaseY - i * staffSpacing}
+                                                stroke="currentColor"
+                                                strokeWidth="1.5"
+                                            />
+                                        );
+                                    }
+                                }
+                                return ledgerLines;
+                            })()
+                        )}
+                        
+                        {/* Note head - ellipse with proper height to touch/bisect lines */}
+                        <ellipse
+                            cx="125"
+                            cy={noteY}
+                            rx="10"
+                            ry="7.5"
+                            fill="currentColor"
+                            transform={`rotate(-20 125 ${noteY})`}
+                        />
+                        
+                        {/* Stem - up for notes below middle line, down for notes on/above middle line */}
+                        {note.line <= 2 ? (
+                            <line
+                                x1="135"
+                                y1={noteY}
+                                x2="135"
+                                y2={noteY - 40}
+                                stroke="currentColor"
+                                strokeWidth="2"
+                            />
+                        ) : (
+                            <line
+                                x1="115"
+                                y1={noteY}
+                                x2="115"
+                                y2={noteY + 40}
+                                stroke="currentColor"
+                                strokeWidth="2"
+                            />
+                        )}
+                    </svg>
+                );
+            };
+
+            const accuracy = total > 0 ? Math.round((score / total) * 100) : 0;
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-purple-50 p-4 md:p-8">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="bg-white rounded-2xl shadow-xl p-4 md:p-8">
+                            {/* Header */}
+                            <div className="text-center mb-8">
+                                <h1 className="text-4xl font-bold text-indigo-900 mb-2">
+                                    Tenor Clef Sight Reading Trainer
+                                </h1>
+                                <p className="text-gray-600">Master reading notes in tenor clef</p>
+                            </div>
+
+                            {/* Stats Bar */}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                                <div className="bg-indigo-50 rounded-lg p-4 text-center">
+                                    <div className="text-2xl font-bold text-indigo-900">{score}</div>
+                                    <div className="text-sm text-gray-600">Correct</div>
+                                </div>
+                                <div className="bg-purple-50 rounded-lg p-4 text-center">
+                                    <div className="text-2xl font-bold text-purple-900">{total}</div>
+                                    <div className="text-sm text-gray-600">Total</div>
+                                </div>
+                                <div className="bg-green-50 rounded-lg p-4 text-center">
+                                    <div className="text-2xl font-bold text-green-900">{accuracy}%</div>
+                                    <div className="text-sm text-gray-600">Accuracy</div>
+                                </div>
+                                <div className="bg-orange-50 rounded-lg p-4 text-center">
+                                    <div className="text-2xl font-bold text-orange-900">{streak}</div>
+                                    <div className="text-sm text-gray-600">Streak</div>
+                                </div>
+                            </div>
+
+                            {/* Timer Section */}
+                            <div className="mb-6 bg-blue-50 rounded-lg p-4">
+                                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                                    <div className="flex items-center gap-4">
+                                        <div className="text-center">
+                                            <div className={`text-4xl font-bold ${timeLeft <= 10 && isTimerRunning ? 'text-red-600' : 'text-blue-900'}`}>
+                                                {timeLeft}s
+                                            </div>
+                                            <div className="text-sm text-gray-600">Time Left</div>
+                                        </div>
+                                        {timerMode && timeLeft === 0 && (
+                                            <div className="text-left">
+                                                <div className="text-2xl font-bold text-green-600">{score}/{total}</div>
+                                                <div className="text-sm text-gray-600">Final Score: {accuracy}%</div>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        {!isTimerRunning && timeLeft === 60 ? (
+                                            <button
+                                                onClick={startTimer}
+                                                className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 md:px-6 rounded-lg transition-colors text-sm md:text-base"
+                                            >
+                                                Start 1-Minute Challenge
+                                            </button>
+                                        ) : isTimerRunning ? (
+                                            <button
+                                                onClick={stopTimer}
+                                                className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 md:px-6 rounded-lg transition-colors text-sm md:text-base"
+                                            >
+                                                Stop Timer
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={startTimer}
+                                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 md:px-6 rounded-lg transition-colors text-sm md:text-base"
+                                            >
+                                                Restart Challenge
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Settings */}
+                            <div className="mb-6">
+                                <button
+                                    onClick={() => setShowSettings(!showSettings)}
+                                    className="text-indigo-600 hover:text-indigo-800 mb-2 flex items-center gap-2"
+                                >
+                                    ⚙️ {showSettings ? 'Hide' : 'Show'} Settings
+                                </button>
+                                
+                                {showSettings && (
+                                    <div className="bg-gray-50 rounded-lg p-4">
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Difficulty Level
+                                        </label>
+                                        <div className="flex gap-2">
+                                            {['easy', 'medium', 'hard'].map(level => (
+                                                <button
+                                                    key={level}
+                                                    onClick={() => setDifficulty(level)}
+                                                    className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                                                        difficulty === level
+                                                            ? 'bg-indigo-600 text-white'
+                                                            : 'bg-white text-gray-700 hover:bg-gray-100'
+                                                    }`}
+                                                >
+                                                    {level.charAt(0).toUpperCase() + level.slice(1)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div className="mt-2 text-sm text-gray-600">
+                                            {difficulty === 'easy' && '• On staff notes only (B3-C5)'}
+                                            {difficulty === 'medium' && '• Includes 1 ledger line each side'}
+                                            {difficulty === 'hard' && '• Full range with multiple ledger lines'}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Staff with Note */}
+                            <div className="bg-gradient-to-b from-gray-50 to-white rounded-xl p-8 mb-6 border-2 border-gray-200">
+                                {drawNote(currentNote)}
+                            </div>
+
+                            {/* Feedback */}
+                            {feedback && (
+                                <div className={`text-center text-xl font-semibold mb-4 ${
+                                    feedback.includes('Correct') ? 'text-green-600' : 'text-red-600'
+                                }`}>
+                                    {feedback}
+                                </div>
+                            )}
+
+                            {/* Answer Buttons */}
+                            <div className="grid grid-cols-7 gap-2 mb-6 max-w-3xl mx-auto">
+                                {noteNames.map(noteName => (
+                                    <button
+                                        key={noteName}
+                                        onClick={() => handleGuess(noteName)}
+                                        disabled={timerMode && timeLeft === 0}
+                                        className={`font-bold py-3 px-4 rounded-lg text-lg transition-colors shadow-md hover:shadow-lg ${
+                                            timerMode && timeLeft === 0
+                                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                        }`}
+                                    >
+                                        {noteName}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Reset Button */}
+                            <div className="text-center">
+                                <button
+                                    onClick={resetStats}
+                                    className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-6 rounded-lg transition-colors"
+                                >
+                                    Reset Statistics
+                                </button>
+                            </div>
+
+                            {/* Info */}
+                            <div className="mt-8 text-center text-sm text-gray-500">
+                                <p>💡 Tip: In tenor clef, middle C (C4) is on the 4th line from the bottom</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<TenorClefTrainer />, document.getElementById('root'));
+    </script>
+</body>
+</html>
